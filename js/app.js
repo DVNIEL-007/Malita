@@ -15,26 +15,34 @@
   const pad2 = (n) => String(n).padStart(2, "0");
 
   /* ---------------------------------------------------------- photos ---- */
+  // All media goes through VAULT (js/vault.js), which decrypts it after the passcode.
+  // Without a vault (local editing) paths are used as-is.
+  const asset = (path) => (window.VAULT ? window.VAULT.url(path) : Promise.resolve(path));
   function photoSrc(id, w) { return `images/${id}-${w}.webp`; }
-  function makePhoto(id, { sizes = "100vw", eager = false } = {}) {
+  function pickWidth(p, share) {
+    const need = Math.min(innerWidth, 1400) * Math.min(devicePixelRatio || 1, 2) * share;
+    return p.sizes.find((w) => w >= need) || p.sizes[p.sizes.length - 1];
+  }
+  const nearIO = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return; nearIO.unobserve(e.target); e.target._load();
+  }), { rootMargin: "900px 0px" });
+  function makePhoto(id, { wide = false } = {}) {
     const p = S.photos[id];
     const wrap = document.createElement("div");
     wrap.className = "ph";
     if (!p) { wrap.classList.add("broken"); console.warn("Unknown photo id:", id); return wrap; }
-    wrap.style.backgroundImage = `url(images/${id}-blur.webp)`;
+    asset(`images/${id}-blur.webp`).then((u) => (wrap.style.backgroundImage = `url(${u})`)).catch(() => {});
     const img = new Image();
     img.alt = p.alt || "";
     img.decoding = "async";
-    img.loading = eager ? "eager" : "lazy";
-    img.sizes = sizes;
-    img.srcset = p.sizes.map((w) => `${photoSrc(id, w)} ${w}w`).join(", ");
-    img.src = photoSrc(id, p.sizes[Math.min(1, p.sizes.length - 1)]);
+    img.draggable = false;
     img.width = p.w; img.height = p.h;
     img.style.objectPosition = p.focus || "50% 50%";
-    const done = () => img.classList.add("loaded");
-    img.addEventListener("load", done);
+    img.addEventListener("load", () => img.classList.add("loaded"));
     img.addEventListener("error", () => { wrap.classList.add("broken"); console.warn("Photo failed:", id); });
-    if (img.complete && img.naturalWidth) done();
+    wrap._load = () => asset(photoSrc(id, pickWidth(p, wide ? 1 : 0.75)))
+      .then((u) => (img.src = u)).catch(() => wrap.classList.add("broken"));
+    nearIO.observe(wrap);
     wrap.append(img);
     return wrap;
   }
@@ -67,16 +75,14 @@
 
   // Opening background (heavily blurred, so the small size is plenty)
   const ob = $("[data-photo-bg]");
-  ob.src = photoSrc(S.placement.opening, 640);
   ob.onerror = () => ob.remove();
+  asset(photoSrc(S.placement.opening, 640)).then((u) => (ob.src = u)).catch(() => ob.remove());
 
   // Placed photos
   $$("[data-photo]").forEach((slot) => {
     const key = slot.dataset.photo;
     const id = get("placement." + key);
-    const sizes = key.startsWith("beginning") ? "(min-width: 900px) 40vw, 80vw"
-      : key === "nextChapter" ? "100vw" : "(min-width: 900px) 420px, 80vw";
-    const ph = makePhoto(id, { sizes });
+    const ph = makePhoto(id, { wide: key === "nextChapter" });
     if (slot.hasAttribute("data-kenburns")) ph.querySelector("img").dataset.kenburns = "";
     slot.replaceWith(ph);
   });
@@ -101,13 +107,13 @@
   autoLayout(galleryIds).forEach((block) => {
     const item = document.createElement("figure");
     item.className = `g-item g--${block.layout}`;
-    const sizes = block.layout === "full" || block.layout === "wide" ? "(min-width: 900px) 70vw, 100vw" : "(min-width: 900px) 40vw, 70vw";
+    const wide = block.layout === "full" || block.layout === "wide";
     const frameFor = (id) => {
       const idx = galleryIds.indexOf(id);
       const btn = document.createElement("button");
       btn.type = "button"; btn.className = "g-frame mask-reveal";
       btn.setAttribute("aria-label", `View photo: ${S.photos[id].caption || S.photos[id].alt}`);
-      btn.append(makePhoto(id, { sizes }));
+      btn.append(makePhoto(id, { wide }));
       btn.addEventListener("click", () => openLightbox(idx, btn));
       const cap = document.createElement("figcaption");
       cap.className = "g-cap reveal";
@@ -283,7 +289,8 @@
     lbImg.onload = () => lbImg.classList.add("loaded");
     lbImg.onerror = () => { lbCap.textContent = "This photo couldn't load."; };
     lbImg.alt = p.alt || "";
-    lbImg.src = photoSrc(id, p.sizes[p.sizes.length - 1]);
+    lbImg.removeAttribute("src");
+    asset(photoSrc(id, p.sizes[p.sizes.length - 1])).then((u) => { if (galleryIds[lbIndex] === id) lbImg.src = u; });
     lbCap.textContent = p.caption || "";
     lbCount.textContent = `${pad2(lbIndex + 1)} / ${pad2(galleryIds.length)}`;
   }
@@ -319,7 +326,15 @@
   const audio = $("[data-audio]"), player = $("[data-player]"), playBtn = $("[data-play]");
   const seek = $("[data-seek]"), curEl = $("[data-cur]"), durEl = $("[data-dur]"), toast = $("[data-toast]");
   $("[data-song-title]").textContent = S.song.title;
-  $("[data-song-artist]").textContent = "· " + S.song.artist;
+  $("[data-song-artist]").textContent = S.song.artist;
+  const ring = $("[data-ring]"), RING = 2 * Math.PI * 27, moreBtn = $("[data-more]"), panel = $("[data-panel]");
+  function setPanel(open) {
+    moreBtn.setAttribute("aria-expanded", open);
+    panel.hidden = !open;
+  }
+  moreBtn.addEventListener("click", (e) => { e.stopPropagation(); setPanel(panel.hidden); });
+  document.addEventListener("click", (e) => { if (!panel.hidden && !e.target.closest("[data-player]")) setPanel(false); });
+  addEventListener("scroll", () => { if (!panel.hidden && !panel.contains(document.activeElement)) setPanel(false); }, { passive: true });
   const fmt = (s) => (isFinite(s) ? `${Math.floor(s / 60)}:${pad2(Math.floor(s % 60))}` : "–:––");
   let seeking = false, audioFailed = false, toastTimer;
 
@@ -331,12 +346,16 @@
   }
   function hideToast() { toast.classList.remove("show"); setTimeout(() => (toast.hidden = true), 500); }
 
-  function loadAudio() { if (!audio.getAttribute("src")) { audio.src = S.song.src; audio.preload = "auto"; audio.load(); } }
+  let audioReady = null;
+  function loadAudio() {
+    if (!audioReady) audioReady = asset(S.song.src).then((u) => { audio.src = u; audio.preload = "auto"; audio.load(); })
+      .catch(() => audio.dispatchEvent(new Event("error")));
+    return audioReady;
+  }
+  loadAudio(); // start fetching/decrypting the song straight away
   function play() {
     if (audioFailed) { showToast("Our song couldn't load, but the story is all here. ❤️".replace("❤️", HEART)); return Promise.resolve(); }
-    loadAudio();
-    const pr = audio.play();
-    return (pr || Promise.resolve()).then(hideToast).catch((err) => {
+    return loadAudio().then(() => audio.play()).then(hideToast).catch((err) => {
       if (err && err.name === "NotAllowedError") {
         showToast(`Tap to start our song <button type="button" data-toast-play>Play</button>`, 0);
         $("[data-toast-play]").addEventListener("click", () => play());
@@ -346,16 +365,16 @@
   playBtn.addEventListener("click", () => (audio.paused ? play() : audio.pause()));
   audio.addEventListener("play", () => { player.classList.add("playing"); playBtn.setAttribute("aria-label", "Pause our song"); });
   audio.addEventListener("pause", () => { player.classList.remove("playing"); playBtn.setAttribute("aria-label", "Play our song"); });
-  audio.addEventListener("ended", () => { audio.currentTime = 0; });
+  audio.addEventListener("ended", () => { audio.currentTime = 0; ring.style.strokeDashoffset = RING; });
   audio.addEventListener("loadedmetadata", () => (durEl.textContent = fmt(audio.duration)));
   audio.addEventListener("timeupdate", () => {
     if (seeking || !audio.duration) return;
     const v = (audio.currentTime / audio.duration) * 1000;
     seek.value = v; seek.style.setProperty("--p", v / 10 + "%");
+    ring.style.strokeDashoffset = RING * (1 - v / 1000);
     curEl.textContent = fmt(audio.currentTime);
   });
   audio.addEventListener("error", () => {
-    if (!audio.getAttribute("src")) return;
     audioFailed = true; player.classList.add("error"); player.classList.remove("playing"); seek.disabled = true;
     durEl.textContent = "–:––";
     showToast("Our song couldn't load, but the story is all here. " + HEART);
@@ -421,6 +440,25 @@
       runOpening();
     }, reduced ? 50 : 1500);
   });
+
+  /* ------------------------------------------------- copy deterrents ---- */
+  // A web page cannot block screenshots or screen recording (no browser allows it).
+  // These make casual saving harder and hide the photos when the page loses focus.
+  const PHOTO_SEL = ".ph, .lightbox__figure, .opening__bg";
+  addEventListener("contextmenu", (e) => { if (e.target.closest(PHOTO_SEL) || e.target.tagName === "IMG") e.preventDefault(); });
+  addEventListener("dragstart", (e) => { if (e.target.tagName === "IMG") e.preventDefault(); });
+  const veil = (on) => document.documentElement.classList.toggle("is-veiled", on);
+  addEventListener("blur", () => veil(true));
+  addEventListener("focus", () => veil(false));
+  document.addEventListener("visibilitychange", () => veil(document.hidden));
+  addEventListener("keydown", (e) => {
+    const k = e.key || "";
+    if (k === "PrintScreen" || (e.metaKey && e.shiftKey && /^[345s]$/i.test(k)) || (e.ctrlKey && e.key === "p")) {
+      if (e.ctrlKey && e.key === "p") e.preventDefault();
+      veil(true); setTimeout(() => veil(!document.hasFocus()), 1500);
+    }
+  });
+  addEventListener("keyup", (e) => { if (e.key === "PrintScreen") { veil(true); setTimeout(() => veil(!document.hasFocus()), 1500); } });
 
   $("#beginning h2").setAttribute("tabindex", "-1");
   runOpening();

@@ -12,21 +12,39 @@
 
 <meta property="og:type" content="website">
 <meta property="og:title" content="Malita — Our Little Universe">
-<meta property="og:description" content="Some moments deserve to be remembered. Made with love, by Hunter.">
-<meta property="og:image" content="images/og-cover.jpg">
+<meta property="og:description" content="A little secret, made with love.">
+<meta property="og:image" content="images/og-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Malita — Our Little Universe">
-<meta name="twitter:image" content="images/og-cover.jpg">
+<meta name="twitter:image" content="images/og-card.jpg">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Manrope:wght@300;400;500&family=Allura&display=swap">
-<link rel="preload" as="image" href="images/kiss-blur.webp">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="is-locked">
+<!-- LOCK SCREEN -->
+<section class="lock" data-lock aria-label="Locked">
+  <canvas class="lock__glow" aria-hidden="true"></canvas>
+  <form class="lock__card" data-lock-form autocomplete="off" novalidate>
+    <span class="lock__mono" aria-hidden="true">M<em>&amp;</em>H</span>
+    <p class="eyebrow lock__eyebrow">Our Little Universe</p>
+    <h1 class="lock__title">A little secret,<br><em>just for you.</em></h1>
+    <label class="lock__label" for="passcode">Enter the passcode</label>
+    <div class="lock__field">
+      <input id="passcode" name="passcode" type="password" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required data-lock-input>
+      <button type="button" class="lock__eye" aria-label="Show passcode" aria-pressed="false" data-lock-eye>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <p class="lock__msg" role="alert" aria-live="assertive" data-lock-msg></p>
+    <button class="btn btn--light lock__btn" type="submit" data-lock-btn><span>Unlock</span></button>
+  </form>
+</section>
+
 <a class="skip" href="#main">Skip to the story</a>
 <div class="grain" aria-hidden="true"></div>
 <div class="progress" aria-hidden="true"><span></span></div>
@@ -191,15 +209,11 @@
   </button>
 </div>
 
-<!-- Music player -->
+<!-- Music player: a small disc; tap = play/pause, hold = song details & seek -->
 <div class="player" data-player hidden>
-  <button class="player__btn" type="button" aria-label="Play our song" data-play>
-    <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-    <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>
-  </button>
-  <div class="player__meta">
+  <div class="player__panel" id="player-panel" data-panel hidden>
     <div class="player__row">
-      <span class="player__title"><b data-song-title></b> <span data-song-artist></span></span>
+      <span class="player__title"><b data-song-title></b><span data-song-artist></span></span>
       <span class="viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
     </div>
     <div class="player__row player__row--seek">
@@ -208,12 +222,20 @@
       <span class="player__time" data-dur>–:––</span>
     </div>
   </div>
+  <button class="player__btn" type="button" aria-label="Play our song" data-play>
+    <svg class="player__ring" viewBox="0 0 60 60" aria-hidden="true"><circle class="player__track" cx="30" cy="30" r="27"/><circle class="player__prog" cx="30" cy="30" r="27" data-ring/></svg>
+    <span class="player__disc" aria-hidden="true"></span>
+    <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+    <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>
+  </button>
+  <button class="player__more" type="button" aria-label="Song details" aria-expanded="false" aria-controls="player-panel" data-more>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+  </button>
 </div>
 <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
 
 <audio preload="none" data-audio></audio>
 <noscript><p class="noscript">This little universe needs JavaScript turned on to open. ❤️</p></noscript>
-<script src="js/config.js"></script>
-<script src="js/app.js"></script>
+<script src="js/vault.js"></script>
 </body>
 </html>
