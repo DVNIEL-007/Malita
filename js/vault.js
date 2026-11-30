@@ -11,6 +11,8 @@
   const lock = $("[data-lock]"), form = $("[data-lock-form]"), input = $("[data-lock-input]");
   const msg = $("[data-lock-msg]"), btn = $("[data-lock-btn]"), eye = $("[data-lock-eye]");
   const enc = new TextEncoder(), dec = new TextDecoder();
+  const VER = ((document.currentScript && document.currentScript.src) || "").split("?")[1] || "";
+  const bust = (u) => (VER ? u + "?" + VER : u);
   const SESSION_KEY = "malita-vault-key";
   const MIME = { webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", js: "text/javascript" };
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -60,9 +62,9 @@
       const code = dec.decode(await fetchPlain("js/config.js"));
       (0, eval)(code); // defines window.SITE
     } else {
-      await loadScript("js/config.js");
+      await loadScript(bust("js/config.js"));
     }
-    await loadScript("js/app.js");
+    await loadScript(bust("js/app.js"));
     lock.classList.add("is-open");
     setTimeout(() => lock.remove(), 1300);
   }
@@ -112,7 +114,7 @@
 
   (async () => {
     try {
-      const res = await fetch("vault/meta.json", { cache: "no-store" });
+      const res = await fetch(bust("vault/meta.json"), { cache: "no-store" });
       if (res.ok) meta = await res.json();
     } catch (_) { /* no vault: editing mode */ }
     if (!meta) { lock.remove(); return start(); }
