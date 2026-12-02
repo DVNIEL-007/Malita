@@ -132,6 +132,70 @@
     gallery.append(item);
   });
 
+  /* ------------------------------------------------------------ films ---- */
+  const films = [];
+  const filmList = (S.films && S.films.list) || [];
+  if (!filmList.length) { const w = $("[data-films-wrap]"); w && w.remove(); }
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  filmList.forEach((f, i) => {
+    const fig = document.createElement("figure");
+    fig.className = "film";
+    fig.innerHTML = `
+      <div class="film__frame mask-reveal" role="button" tabindex="0" aria-label="Play video: ${esc(f.caption || "video " + (i + 1))}">
+        <video playsinline preload="none" disablepictureinpicture controlslist="nodownload noplaybackrate" aria-hidden="true"></video>
+        <span class="film__play">${PLAY_ICON}</span>
+        <span class="film__bar"><span></span></span>
+        <button class="film__full" type="button" aria-label="Watch full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <figcaption class="reveal"><span>${esc(f.caption || "")}</span></figcaption>`;
+    const frame = fig.querySelector(".film__frame"), video = fig.querySelector("video"), bar = fig.querySelector(".film__bar span");
+    asset(`videos/${f.id}-poster.webp`).then((u) => (frame.style.backgroundImage = `url(${u})`)).catch(() => {});
+    let ready = null;
+    const load = () => ready || (ready = asset(`videos/${f.id}.mp4`).then((u) => { video.src = u; }));
+    const toggle = () => {
+      if (!video.paused) { video.pause(); return; }
+      fig.classList.add("loading");
+      load().then(() => video.play()).catch((e) => { console.warn("Video failed:", f.id, e); showToast("This video couldn't play."); })
+        .finally(() => fig.classList.remove("loading"));
+    };
+    frame.addEventListener("click", (e) => { if (!e.target.closest(".film__full")) toggle(); });
+    frame.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    fig.querySelector(".film__full").addEventListener("click", (e) => {
+      e.stopPropagation();
+      load().then(() => {
+        if (video.paused) video.play().catch(() => {});
+        if (video.requestFullscreen) video.requestFullscreen().catch(() => {});
+        else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      });
+    });
+    video.addEventListener("play", () => {
+      fig.classList.add("started", "playing");
+      films.forEach((o) => { if (o !== video && !o.paused) o.pause(); });
+      songPausedFor(video);
+    });
+    video.addEventListener("pause", () => { fig.classList.remove("playing"); songResumeAfter(video); });
+    video.addEventListener("ended", () => { fig.classList.remove("playing"); video.currentTime = 0; bar.style.transform = "scaleX(0)"; });
+    video.addEventListener("timeupdate", () => { if (video.duration) bar.style.transform = `scaleX(${video.currentTime / video.duration})`; });
+    films.push(video);
+    $("[data-films]").append(fig);
+  });
+  // Background song steps aside while a video with sound plays
+  let songWasPlaying = false, songOwner = null;
+  function songPausedFor(v) {
+    const a = $("[data-audio]");
+    if (!songOwner) songWasPlaying = !a.paused;
+    songOwner = v;
+    if (!a.paused) a.pause();
+  }
+  function songResumeAfter(v) {
+    setTimeout(() => {
+      if (songOwner !== v || films.some((o) => !o.paused)) return;
+      songOwner = null;
+      if (songWasPlaying) $("[data-audio]").play().catch(() => {});
+    }, 250);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) films.forEach((v) => v.pause()); });
+
   /* ---------------------------------------------------- little notes ---- */
   $("[data-notes]").innerHTML = S.littleThings.notes.map((t, i) => `
     <li class="reveal" style="transition-delay:${i * 90}ms">
@@ -367,7 +431,9 @@
     });
   }
   playBtn.addEventListener("click", () => (audio.paused ? play() : audio.pause()));
-  audio.addEventListener("play", () => { player.classList.add("playing"); playBtn.setAttribute("aria-label", "Pause our song"); });
+  audio.addEventListener("play", () => {
+    if (typeof films !== "undefined") films.forEach((v) => { if (!v.paused) v.pause(); });
+    songOwner = null; player.classList.add("playing"); playBtn.setAttribute("aria-label", "Pause our song"); });
   audio.addEventListener("pause", () => { player.classList.remove("playing"); playBtn.setAttribute("aria-label", "Play our song"); });
   audio.addEventListener("ended", () => { audio.currentTime = 0; ring.style.strokeDashoffset = RING; });
   audio.addEventListener("loadedmetadata", () => (durEl.textContent = fmt(audio.duration)));
@@ -429,6 +495,8 @@
   function resetStory() {
     $$(".in").forEach((el) => { if (!el.closest("#opening")) el.classList.remove("in"); });
     $$(".paper").forEach((p) => p.classList.remove("signed"));
+    films.forEach((v) => { v.pause(); v.currentTime = 0; });
+    $$(".film").forEach((f) => f.classList.remove("started", "playing"));
     $$(".note.open").forEach((n) => { n.classList.remove("open"); n.setAttribute("aria-pressed", "false"); });
     if (env.classList.contains("open")) env.click();
   }
@@ -449,7 +517,7 @@
   /* ------------------------------------------------- copy deterrents ---- */
   // A web page cannot block screenshots or screen recording (no browser allows it).
   // These make casual saving harder and hide the photos when the page loses focus.
-  const PHOTO_SEL = ".ph, .lightbox__figure, .opening__bg";
+  const PHOTO_SEL = ".ph, .lightbox__figure, .opening__bg, .film";
   addEventListener("contextmenu", (e) => { if (e.target.closest(PHOTO_SEL) || e.target.tagName === "IMG") e.preventDefault(); });
   addEventListener("dragstart", (e) => { if (e.target.tagName === "IMG") e.preventDefault(); });
   const veil = (on) => document.documentElement.classList.toggle("is-veiled", on);

@@ -14,7 +14,7 @@
   const VER = ((document.currentScript && document.currentScript.src) || "").split("?")[1] || "";
   const bust = (u) => (VER ? u + "?" + VER : u);
   const SESSION_KEY = "malita-vault-key";
-  const MIME = { webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", js: "text/javascript" };
+  const MIME = { webp: "image/webp", jpg: "image/jpeg", png: "image/png", mp3: "audio/mpeg", mp4: "video/mp4", js: "text/javascript" };
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
   let meta = null, key = null, manifest = null;

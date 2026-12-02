@@ -552,3 +552,29 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 .lock__btn[disabled] { opacity: .6; pointer-events: none; }
 .lock__card.shake { animation: shake .5s var(--ease); }
 @keyframes shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+
+/* ==========================================================================
+   FILMS (short videos in Chapter 03)
+   ========================================================================== */
+.films { margin-top: clamp(4.5rem, 12vw, 8rem); }
+.films__title { font: 300 clamp(2rem, 1.5rem + 2.6vw, 3.4rem)/1.05 var(--serif); color: var(--burgundy); margin: 0 0 2rem; }
+.films__grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(.8rem, 3vw, 2rem); max-width: 680px; }
+.films__grid > :nth-child(2) { margin-top: 3.5rem; }
+.film { margin: 0; }
+.film__frame { position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
+  background: var(--burgundy-deep) center / cover no-repeat; box-shadow: 0 0 0 1px rgba(84, 44, 58, .12), 0 30px 60px -30px rgba(84, 44, 58, .6); -webkit-touch-callout: none; user-select: none; }
+.film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s ease, filter .25s ease; }
+.film.started video { opacity: 1; }
+.film__play { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(248, 241, 232, .88); color: var(--burgundy); box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .5); transition: opacity .4s ease, transform .4s var(--ease); pointer-events: none; }
+.film__play svg { width: 20px; height: 20px; fill: currentColor; margin-left: 3px; }
+.film.playing .film__play { opacity: 0; transform: scale(.8); }
+.film.loading .film__play::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--ivory); animation: spin 1s linear infinite; }
+.film__bar { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 2px; border-radius: 2px; background: rgba(248, 241, 232, .25); overflow: hidden; opacity: 0; transition: opacity .4s; }
+.film.started .film__bar { opacity: 1; }
+.film__bar span { display: block; height: 100%; width: 100%; background: var(--ivory); transform-origin: 0 50%; transform: scaleX(0); }
+.film__full { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(30, 15, 21, .45); color: var(--ivory); display: grid; place-items: center; opacity: 0; transition: opacity .4s; backdrop-filter: blur(6px); }
+.film.started .film__full { opacity: 1; }
+.film__full svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.film figcaption { margin-top: .8rem; font: italic 400 1.1rem/1.3 var(--serif); color: var(--brown); }
+.is-veiled .film video, .is-veiled .film__frame { filter: blur(28px) brightness(.8); }
