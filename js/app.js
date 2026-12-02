@@ -325,8 +325,10 @@
   /* ------------------------------------------------------------- music ---- */
   const audio = $("[data-audio]"), player = $("[data-player]"), playBtn = $("[data-play]");
   const seek = $("[data-seek]"), curEl = $("[data-cur]"), durEl = $("[data-dur]"), toast = $("[data-toast]");
-  $("[data-song-title]").textContent = S.song.title;
-  $("[data-song-artist]").textContent = S.song.artist;
+  const hasSong = !!(S.song && S.song.src);
+  if (!hasSong) { const n = $(".opening__note"); if (n) n.remove(); }
+  $("[data-song-title]").textContent = hasSong ? S.song.title : "";
+  $("[data-song-artist]").textContent = hasSong ? S.song.artist : "";
   const ring = $("[data-ring]"), RING = 2 * Math.PI * 27, moreBtn = $("[data-more]"), panel = $("[data-panel]");
   function setPanel(open) {
     moreBtn.setAttribute("aria-expanded", open);
@@ -348,12 +350,14 @@
 
   let audioReady = null;
   function loadAudio() {
+    if (!hasSong) return Promise.resolve();
     if (!audioReady) audioReady = asset(S.song.src).then((u) => { audio.src = u; audio.preload = "auto"; audio.load(); })
       .catch(() => audio.dispatchEvent(new Event("error")));
     return audioReady;
   }
   loadAudio(); // start fetching/decrypting the song straight away
   function play() {
+    if (!hasSong) return Promise.resolve();
     if (audioFailed) { showToast("Our song couldn't load, but the story is all here. ❤️".replace("❤️", HEART)); return Promise.resolve(); }
     return loadAudio().then(() => audio.play()).then(hideToast).catch((err) => {
       if (err && err.name === "NotAllowedError") {
@@ -389,7 +393,7 @@
     if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration;
     seeking = false;
   });
-  if ("mediaSession" in navigator) {
+  if (hasSong && "mediaSession" in navigator) {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({ title: S.song.title, artist: S.song.artist, album: S.title,
         artwork: [{ src: "images/icon-512.png", sizes: "512x512", type: "image/png" }] });
@@ -410,11 +414,12 @@
     openingTimers.push(setTimeout(() => enterBtn.classList.add("in"), t0 + lines.length * gap + 200));
   }
   function enter() {
+    window.track && window.track("entered", "Tapped Enter our little world");
     play();
     opening.classList.add("is-leaving");
     document.body.classList.remove("is-locked");
-    player.hidden = false;
-    setTimeout(() => player.classList.add("show"), reduced ? 0 : 1300);
+    player.hidden = !hasSong;
+    if (hasSong) setTimeout(() => player.classList.add("show"), reduced ? 0 : 1300);
     setTimeout(() => { opening.classList.add("is-gone"); }, reduced ? 50 : 1600);
     pEls = parallaxEls(); observeAll(); onScroll();
     setTimeout(() => $("#beginning h2").focus?.({ preventScroll: true }), 1700);

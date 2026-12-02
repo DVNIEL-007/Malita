@@ -18,6 +18,15 @@
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
   let meta = null, key = null, manifest = null;
+
+  // Visit counter (GoatCounter). Waits for the counter script, never breaks the site if it's blocked.
+  window.track = function track(name, title, tries = 0) {
+    try {
+      if (window.goatcounter && window.goatcounter.count) {
+        window.goatcounter.count({ path: name, title: title || name, event: true });
+      } else if (tries < 20) setTimeout(() => track(name, title, tries + 1), 500);
+    } catch (_) { /* counting is optional */ }
+  };
   const cache = new Map();
 
   async function decryptBytes(bytes) {
@@ -76,6 +85,7 @@
     try {
       const k = await deriveKey(input.value);
       await tryKey(k);
+      window.track("unlocked", "Unlocked with the passcode");
       try { sessionStorage.setItem(SESSION_KEY, toB64(await crypto.subtle.exportKey("raw", k))); } catch (_) {}
       input.blur();
       msg.textContent = "";
