@@ -584,3 +584,14 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 .burn-sparks { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 46; pointer-events: none; }
 .burnt-top .topbar { background: rgba(14, 8, 8, .55) !important; color: #e9d9cf !important; box-shadow: none !important; }
 .burnt-top .progress span { background: linear-gradient(90deg, #ff6a1a, #ffc46b); }
+
+/* ---------- Phone performance: drop the costliest decorative layers ---------- */
+@media (max-width: 820px), (pointer: coarse) {
+  .grain { display: none; }
+  .topbar.is-solid, .player__btn, .player__panel, .lightbox button { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .topbar.is-solid { background: rgba(248, 241, 232, .96); }
+  .topbar.on-dark.is-solid { background: rgba(58, 29, 40, .96); }
+  .player__btn { background: rgba(58, 29, 40, .96); }
+  .player__panel { background: rgba(58, 29, 40, .97); }
+}
+.burnt-top .grain { display: none; }

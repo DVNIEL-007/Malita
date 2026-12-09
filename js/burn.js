@@ -11,7 +11,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const doc = document.documentElement;
   const sections = [...document.querySelectorAll("main > section")];
-  const RES = Math.min(devicePixelRatio || 1, 1.5) * 0.7; // fire is soft; render below screen res
+  const RES = 0.34; // fire is soft: render at ~42% of CSS size and let the browser smooth it
 
   const canvas = document.createElement("canvas");
   canvas.className = "burn-gl"; canvas.setAttribute("aria-hidden", "true");
@@ -44,12 +44,12 @@
   const gl = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
   const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FS = `
-precision highp float;
+precision mediump float;
 uniform vec2 uRes; uniform float uScroll, uFront, uTime, uScale;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+float fbm(vec2 p){return .55*n(p)+.3*n(p*2.03+vec2(1.7,9.2))+.15*n(p*4.1+vec2(5.3,2.8));}
 vec3 fire(float t){
   t=clamp(t,0.,1.);
   vec3 c=mix(vec3(.08,.01,.0),vec3(.55,.06,.01),smoothstep(0.,.3,t));
@@ -61,35 +61,30 @@ void main(){
   vec2 fc=gl_FragCoord.xy/uScale;
   float x=fc.x, docY=uScroll+(uRes.y/uScale-fc.y);
   float t=uTime;
-  vec2 q=vec2(x*.0045, docY*.0045);
-  float warp=fbm(q*1.3+vec2(0.,t*.05));
-  float edgeOff=(fbm(q+warp*.8+vec2(t*.03,0.))-.5)*170.;
+  float edgeOff=(fbm(vec2(x,docY)*.0045+vec2(t*.03,t*.02))-.5)*170.;
   float d=uFront+edgeOff-docY;
-  vec3 col=vec3(0.); float a=0.;
   if(d<-60.){ gl_FragColor=vec4(0.); return; }
+  vec3 col; float a;
   if(d<0.){
     float s=1.+d/60.; s=s*s;
-    float tex=fbm(vec2(x,docY)*.03);
-    col=mix(vec3(.30,.17,.08),vec3(.06,.03,.02),s)*(0.85+.3*tex);
+    col=mix(vec3(.30,.17,.08),vec3(.06,.03,.02),s);
     a=s*.92;
     float glow=smoothstep(-14.,0.,d);
-    col+=fire(.55+.4*fbm(vec2(x*.02,t*1.5)))*glow*1.1; a=max(a,glow);
+    col+=fire(.6+.35*n(vec2(x*.03,t*2.)))*glow*1.1; a=max(a,glow);
   } else {
-    float ash=fbm(vec2(x,docY)*.012+vec2(0.,t*.01));
-    col=vec3(.055,.035,.032)+vec3(.05,.035,.03)*ash;
     a=1.;
-    float rim=exp(-d/16.)*(.75+.45*fbm(vec2(x*.03,docY*.03-t*1.2)));
-    col=mix(col,fire(rim),clamp(rim*1.25,0.,1.));
-    float fy=d/230.;
-    float tongue=fbm(vec2(x*.012,(docY+t*170.)*.009))*1.15
-               + fbm(vec2(x*.035,(docY+t*260.)*.02))*.45;
-    float flame=smoothstep(fy*.95+.42,fy*.95+.78,tongue)*smoothstep(1.4,.0,fy);
-    col=mix(col,fire(flame*(1.05-fy*.55)),clamp(flame*1.4,0.,1.));
-    float smoke=fbm(vec2(x*.006,(docY+t*60.)*.006))*exp(-d/700.)*smoothstep(80.,260.,d);
-    col=mix(col,vec3(.13,.11,.11),smoke*.55);
-    float e=n(vec2(x,docY)*.09+vec2(0.,t*.05));
-    float ember=smoothstep(.93,.99,e)*exp(-d/900.)*(.5+.5*sin(t*3.+e*40.));
-    col+=fire(.7)*ember*.9;
+    col=vec3(.07,.045,.04)+.03*n(vec2(x,docY)*.012);
+    if(d<420.){
+      float rim=exp(-d/16.)*(.8+.4*n(vec2(x*.04,docY*.04-t*1.5)));
+      col=mix(col,fire(rim),clamp(rim*1.25,0.,1.));
+      float fy=d/230.;
+      float tongue=fbm(vec2(x*.012,(docY+t*170.)*.009))*1.15+n(vec2(x*.035,(docY+t*260.)*.02))*.45;
+      float flame=smoothstep(fy*.95+.42,fy*.95+.78,tongue)*smoothstep(1.4,.0,fy);
+      col=mix(col,fire(flame*(1.05-fy*.55)),clamp(flame*1.4,0.,1.));
+      col=mix(col,vec3(.13,.11,.11),n(vec2(x*.006,(docY+t*60.)*.006))*smoothstep(80.,260.,d)*.45);
+    }
+    float e=n(vec2(x,docY)*.09);
+    col+=fire(.7)*smoothstep(.95,.99,e)*exp(-d/900.)*(.5+.5*sin(t*3.+e*40.))*.9;
   }
   gl_FragColor=vec4(col*a,a);
 }`;
@@ -141,9 +136,9 @@ void main(){
     if (reduced) return;
     const sy = front - scrollY;
     if (sy < -40 || sy > innerHeight + 40 || front >= docH() + 300) return;
-    const count = Math.min(6, dt * 0.08);
+    const count = Math.min(3, dt * 0.04);
     for (let i = 0; i < count; i++) {
-      if (sparks.length > 160) break;
+      if (sparks.length > 70) break;
       sparks.push({ x: Math.random() * innerWidth, y: sy + (Math.random() - 0.7) * 60,
         vx: (Math.random() - 0.5) * 0.9, vy: -(Math.random() * 2.2 + 0.8), life: 1, r: Math.random() * 1.6 + 0.5, w: Math.random() * 6.28 });
     }
@@ -158,24 +153,31 @@ void main(){
       if (s.life <= 0) { sparks.splice(i, 1); continue; }
       sctx.beginPath(); sctx.arc(s.x, s.y, s.r * (0.6 + s.life * 0.6), 0, 6.283);
       sctx.fillStyle = `rgba(255,${(140 + 100 * s.life) | 0},${(40 + 60 * s.life) | 0},${Math.min(1, s.life * 1.3)})`;
-      sctx.shadowBlur = 12; sctx.shadowColor = "rgba(255,110,20,.95)";
       sctx.fill();
+      sctx.beginPath(); sctx.arc(s.x, s.y, s.r * 3, 0, 6.283);
+      sctx.fillStyle = `rgba(255,110,20,${s.life * 0.18})`; sctx.fill();
     }
   }
 
   // ---------------- loop ----------------
-  let last = performance.now();
+  let last = performance.now(), nextFire = 0, nextInert = 0, cleared = false, sparksLive = false;
   function frame(now) {
     const dt = Math.min(64, now - last); last = now;
     updateTarget(now);
     const gap = target - front;  // ease toward the target; never jumps, never goes back
     if (gap > 0) front += Math.min(gap, Math.max(0.6, gap * 0.045) * (dt / 16.7), 950 * dt / 1000);
-    render(now);
-    emit(dt); drawSparks(dt);
-    doc.classList.toggle("burnt-top", front - scrollY > 70);
-    for (const s of sections) {
-      const gone = s.offsetTop + s.offsetHeight < front - 90;
-      if (s.inert !== gone) s.inert = gone;
+    const sy = front - scrollY;                       // front position on screen
+    const fireOnScreen = sy > -500 && sy < innerHeight + 120;
+    const ashOnScreen = sy > 0;
+    if (fireOnScreen && now >= nextFire) { render(now); nextFire = now + 33; cleared = false; }      // ~30 fps is plenty for flames
+    else if (!fireOnScreen && ashOnScreen && now >= nextFire) { render(now); nextFire = now + 250; cleared = false; } // all ash: barely changes
+    else if (!ashOnScreen && !cleared) { render(now); cleared = true; }
+    if (fireOnScreen) emit(dt);
+    if (sparks.length || sparksLive) { drawSparks(dt); sparksLive = sparks.length > 0; }
+    doc.classList.toggle("burnt-top", sy > 70);
+    if (now >= nextInert) {
+      nextInert = now + 300;
+      for (const s of sections) { const gone = s.offsetTop + s.offsetHeight < front - 90; if (s.inert !== gone) s.inert = gone; }
     }
     requestAnimationFrame(frame);
   }
