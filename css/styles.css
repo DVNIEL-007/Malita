@@ -580,5 +580,7 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 .is-veiled .film video, .is-veiled .film__frame { filter: blur(28px) brightness(.8); }
 
 /* ---------- Burn ---------- */
-.burn-canvas { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); z-index: 30; pointer-events: none; filter: blur(1.2px); }
-.burn-sparks { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 66; pointer-events: none; }
+.burn-gl { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 45; pointer-events: none; }
+.burn-sparks { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 46; pointer-events: none; }
+.burnt-top .topbar { background: rgba(14, 8, 8, .55) !important; color: #e9d9cf !important; box-shadow: none !important; }
+.burnt-top .progress span { background: linear-gradient(90deg, #ff6a1a, #ffc46b); }

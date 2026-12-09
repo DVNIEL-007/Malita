@@ -1,153 +1,184 @@
 /* ==========================================================================
-   BURN — each chapter catches fire from the top as it is scrolled past and
-   burns away to ash. Enabled with `burn: true` in config.js.
+   BURN — one continuous fire front sweeps down the page as she scrolls.
+   Everything above it is burnt to ash and stays burnt (scrolling back up
+   shows only ash, and the burn is remembered on that device).
+   Rendered with a WebGL shader: flame tongues, smoke, embers, charring.
+   Enabled with `burn: true` in config.js.
    ========================================================================== */
 (() => {
   "use strict";
-  const SCALE = 3;                 // canvas pixels are 5×5 CSS px (soft, cheap)
-  const EDGE = 0.07, CHAR = 0.035; // width of glowing edge / scorch band (in field units)
-  const ASH = [17, 10, 10];
+  const KEY = "malita-burn-v2";
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const doc = document.documentElement;
   const sections = [...document.querySelectorAll("main > section")];
-  const last = sections[sections.length - 1];
+  const RES = Math.min(devicePixelRatio || 1, 1.5) * 0.7; // fire is soft; render below screen res
 
-  // ---------- smooth value noise ----------
-  function noiseField(w, h, seed) {
-    let s = seed;
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const out = new Float32Array(w * h);
-    let amp = 1, total = 0;
-    for (const cell of [34, 14, 6, 3]) {
-      const gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2;
-      const g = new Float32Array(gw * gh).map(rnd);
-      for (let y = 0; y < h; y++) {
-        const fy = y / cell, y0 = fy | 0, ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
-        for (let x = 0; x < w; x++) {
-          const fx = x / cell, x0 = fx | 0, tx = fx - x0, sx = tx * tx * (3 - 2 * tx);
-          const a = g[y0 * gw + x0], b = g[y0 * gw + x0 + 1], c = g[(y0 + 1) * gw + x0], d = g[(y0 + 1) * gw + x0 + 1];
-          out[y * w + x] += amp * ((a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy);
-        }
-      }
-      total += amp; amp *= 0.5;
-    }
-    for (let i = 0; i < out.length; i++) out[i] /= total;
-    return out;
-  }
-
-  // ---------- one burner per section ----------
-  const burners = sections.map((sec, i) => {
-    const c = document.createElement("canvas");
-    c.className = "burn-canvas";
-    c.setAttribute("aria-hidden", "true");
-    sec.append(c);
-    const b = { sec, c, ctx: c.getContext("2d"), p: -1, drawnP: -2, edges: [], seed: 1234 + i * 977 };
-    b.resize = () => {
-      const w = Math.max(8, Math.ceil(sec.offsetWidth / SCALE)), h = Math.max(8, Math.ceil(sec.offsetHeight / SCALE));
-      if (w === b.w && h === b.h) return;
-      b.w = w; b.h = h; c.width = w; c.height = h;
-      const n = noiseField(w, h, b.seed);
-      b.field = new Float32Array(w * h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.field[y * w + x] = 0.66 * (y / h) + 0.34 * n[y * w + x];
-      b.img = b.ctx.createImageData(w, h);
-      b.drawnP = -2;
-    };
-    b.resize();
-    return b;
-  });
-
-  // Progress: starts when the section's top reaches 30% of the screen,
-  // finished once most of it has scrolled away. The last chapter burns
-  // by itself shortly after she reaches the end.
-  let finaleStart = 0;
-  function progressOf(b) {
-    const r = b.sec.getBoundingClientRect(), vh = innerHeight;
-    if (b.sec === last) {
-      const atEnd = r.bottom <= vh + 40;
-      if (atEnd && !finaleStart) finaleStart = performance.now() + 6000;
-      if (!finaleStart) return -1;
-      return (performance.now() - finaleStart) / 7000 * 1.2 - 0.1;
-    }
-    return (vh * 0.3 - r.top) / Math.max(r.height * 0.85, vh * 0.6) * 1.2 - 0.1;
-  }
-
-  function draw(b, t) {
-    const { w, h, field, img } = b, d = img.data, thr = b.p, edges = [];
-    const flick = 0.012 * Math.sin(t / 90) + 0.008 * Math.sin(t / 37);
-    for (let i = 0, k = 0; i < field.length; i++, k += 4) {
-      const v = field[i], dist = thr - v; // >0 burnt
-      if (dist > EDGE) {
-        const g = (v * 997 % 1) * 8; // a little texture in the ash
-        d[k] = ASH[0] + g; d[k + 1] = ASH[1] + g * 0.6; d[k + 2] = ASH[2] + g * 0.5; d[k + 3] = 255;
-      } else if (dist > 0) {
-        const e = dist / EDGE + flick;            // 0 at the flame front → 1 into the ash
-        const heat = Math.max(0, 1 - e);
-        d[k] = 40 + 215 * Math.min(1, heat * 1.6);
-        d[k + 1] = 12 + 190 * Math.pow(heat, 1.8);
-        d[k + 2] = 6 + 90 * Math.pow(heat, 5);
-        d[k + 3] = 255;
-        if (heat > 0.75 && (i % 7 === 0)) edges.push(i);
-      } else if (dist > -CHAR) {
-        const s = 1 + dist / CHAR;               // scorch just ahead of the flames
-        d[k] = 70; d[k + 1] = 38; d[k + 2] = 20; d[k + 3] = 170 * s * s;
-      } else d[k + 3] = 0;
-    }
-    b.ctx.putImageData(img, 0, 0);
-    b.edges = edges;
-  }
-
-  // ---------- sparks ----------
+  const canvas = document.createElement("canvas");
+  canvas.className = "burn-gl"; canvas.setAttribute("aria-hidden", "true");
+  document.body.append(canvas);
   const sparkC = document.createElement("canvas");
   sparkC.className = "burn-sparks"; sparkC.setAttribute("aria-hidden", "true");
   document.body.append(sparkC);
   const sctx = sparkC.getContext("2d");
-  const sparks = [];
-  function sizeSparks() { const dpr = Math.min(devicePixelRatio || 1, 2); sparkC.width = innerWidth * dpr; sparkC.height = innerHeight * dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
-  sizeSparks();
-  function emit(b) {
-    if (reduced || !b.edges.length || sparks.length > 140) return;
-    const r = b.sec.getBoundingClientRect();
-    for (let n = 0; n < 3; n++) {
-      const i = b.edges[(Math.random() * b.edges.length) | 0], x = r.left + (i % b.w) * SCALE, y = r.top + ((i / b.w) | 0) * SCALE;
-      if (y < -20 || y > innerHeight + 20) continue;
-      sparks.push({ x, y, vx: (Math.random() - 0.5) * 0.8, vy: -(Math.random() * 1.6 + 0.6), life: 1, r: Math.random() * 1.8 + 0.6 });
+
+  // ---------------- burn front (document px) ----------------
+  const docH = () => doc.scrollHeight;
+  let saved = 0;
+  try { saved = parseFloat(localStorage.getItem(KEY)) || 0; } catch (_) {}
+  let front = saved * docH();          // displayed front
+  let target = front;                  // where the front is heading (never goes back)
+  let started = saved > 0, endTimer = 0;
+  const FRONT_AT = 0.42;               // front sits ~42% down the screen while scrolling
+
+  function updateTarget(now) {
+    const y = scrollY, vh = innerHeight, H = docH();
+    if (y > 40) started = true;
+    if (started) target = Math.max(target, y + vh * FRONT_AT);
+    if (y + vh >= H - 30) {            // reached the end: let the rest burn by itself
+      if (!endTimer) endTimer = now + 3500;
+      if (now > endTimer) target = Math.max(target, H + 400);
     }
   }
-  function drawSparks() {
+
+  // ---------------- WebGL fire ----------------
+  const gl = canvas.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
+  const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const FS = `
+precision highp float;
+uniform vec2 uRes; uniform float uScroll, uFront, uTime, uScale;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+vec3 fire(float t){
+  t=clamp(t,0.,1.);
+  vec3 c=mix(vec3(.08,.01,.0),vec3(.55,.06,.01),smoothstep(0.,.3,t));
+  c=mix(c,vec3(.95,.32,.04),smoothstep(.25,.6,t));
+  c=mix(c,vec3(1.,.72,.25),smoothstep(.55,.85,t));
+  return mix(c,vec3(1.,.95,.8),smoothstep(.85,1.,t));
+}
+void main(){
+  vec2 fc=gl_FragCoord.xy/uScale;
+  float x=fc.x, docY=uScroll+(uRes.y/uScale-fc.y);
+  float t=uTime;
+  vec2 q=vec2(x*.0045, docY*.0045);
+  float warp=fbm(q*1.3+vec2(0.,t*.05));
+  float edgeOff=(fbm(q+warp*.8+vec2(t*.03,0.))-.5)*170.;
+  float d=uFront+edgeOff-docY;
+  vec3 col=vec3(0.); float a=0.;
+  if(d<-60.){ gl_FragColor=vec4(0.); return; }
+  if(d<0.){
+    float s=1.+d/60.; s=s*s;
+    float tex=fbm(vec2(x,docY)*.03);
+    col=mix(vec3(.30,.17,.08),vec3(.06,.03,.02),s)*(0.85+.3*tex);
+    a=s*.92;
+    float glow=smoothstep(-14.,0.,d);
+    col+=fire(.55+.4*fbm(vec2(x*.02,t*1.5)))*glow*1.1; a=max(a,glow);
+  } else {
+    float ash=fbm(vec2(x,docY)*.012+vec2(0.,t*.01));
+    col=vec3(.055,.035,.032)+vec3(.05,.035,.03)*ash;
+    a=1.;
+    float rim=exp(-d/16.)*(.75+.45*fbm(vec2(x*.03,docY*.03-t*1.2)));
+    col=mix(col,fire(rim),clamp(rim*1.25,0.,1.));
+    float fy=d/230.;
+    float tongue=fbm(vec2(x*.012,(docY+t*170.)*.009))*1.15
+               + fbm(vec2(x*.035,(docY+t*260.)*.02))*.45;
+    float flame=smoothstep(fy*.95+.42,fy*.95+.78,tongue)*smoothstep(1.4,.0,fy);
+    col=mix(col,fire(flame*(1.05-fy*.55)),clamp(flame*1.4,0.,1.));
+    float smoke=fbm(vec2(x*.006,(docY+t*60.)*.006))*exp(-d/700.)*smoothstep(80.,260.,d);
+    col=mix(col,vec3(.13,.11,.11),smoke*.55);
+    float e=n(vec2(x,docY)*.09+vec2(0.,t*.05));
+    float ember=smoothstep(.93,.99,e)*exp(-d/900.)*(.5+.5*sin(t*3.+e*40.));
+    col+=fire(.7)*ember*.9;
+  }
+  gl_FragColor=vec4(col*a,a);
+}`;
+  let prog, uni = {};
+  function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+  let useGL = !!gl;
+  if (useGL) {
+    try {
+      prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog); gl.useProgram(prog);
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      for (const u of ["uRes", "uScroll", "uFront", "uTime", "uScale"]) uni[u] = gl.getUniformLocation(prog, u);
+    } catch (e) { console.warn("Burn shader unavailable:", e); useGL = false; }
+  }
+  const ctx2d = useGL ? null : canvas.getContext("2d");
+
+  function size() {
+    canvas.width = Math.round(innerWidth * RES); canvas.height = Math.round(innerHeight * RES);
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    sparkC.width = innerWidth * dpr; sparkC.height = innerHeight * dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (useGL) gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  size(); addEventListener("resize", size);
+
+  function render(t) {
+    if (useGL) {
+      gl.uniform2f(uni.uRes, canvas.width, canvas.height);
+      gl.uniform1f(uni.uScroll, scrollY); gl.uniform1f(uni.uFront, front);
+      gl.uniform1f(uni.uTime, t / 1000); gl.uniform1f(uni.uScale, RES);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } else {
+      const fy = (front - scrollY) * RES, W = canvas.width, Hh = canvas.height;
+      ctx2d.clearRect(0, 0, W, Hh);
+      if (fy > 0) {
+        ctx2d.fillStyle = "#120a09"; ctx2d.fillRect(0, 0, W, Math.min(fy, Hh));
+        const g = ctx2d.createLinearGradient(0, fy - 40 * RES, 0, fy + 10 * RES);
+        g.addColorStop(0, "rgba(18,10,9,1)"); g.addColorStop(.6, "rgba(255,120,20,1)"); g.addColorStop(1, "rgba(255,120,20,0)");
+        ctx2d.fillStyle = g; ctx2d.fillRect(0, fy - 40 * RES, W, 50 * RES);
+      }
+    }
+  }
+
+  // ---------------- sparks ----------------
+  const sparks = [];
+  function emit(dt) {
+    if (reduced) return;
+    const sy = front - scrollY;
+    if (sy < -40 || sy > innerHeight + 40 || front >= docH() + 300) return;
+    const count = Math.min(6, dt * 0.08);
+    for (let i = 0; i < count; i++) {
+      if (sparks.length > 160) break;
+      sparks.push({ x: Math.random() * innerWidth, y: sy + (Math.random() - 0.7) * 60,
+        vx: (Math.random() - 0.5) * 0.9, vy: -(Math.random() * 2.2 + 0.8), life: 1, r: Math.random() * 1.6 + 0.5, w: Math.random() * 6.28 });
+    }
+  }
+  function drawSparks(dt) {
     sctx.clearRect(0, 0, innerWidth, innerHeight);
+    const k = dt / 16.7;
+    sctx.globalCompositeOperation = "lighter";
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i];
-      s.x += s.vx + Math.sin(s.y / 30) * 0.3; s.y += s.vy; s.life -= 0.012;
+      s.w += 0.08 * k; s.x += (s.vx + Math.sin(s.w) * 0.45) * k; s.y += s.vy * k; s.vy *= 0.995; s.life -= 0.011 * k;
       if (s.life <= 0) { sparks.splice(i, 1); continue; }
-      sctx.beginPath(); sctx.arc(s.x, s.y, s.r, 0, 6.283);
-      sctx.fillStyle = `rgba(255,${(150 + 80 * s.life) | 0},60,${s.life})`;
-      sctx.shadowBlur = 10; sctx.shadowColor = "rgba(255,120,30,.9)";
+      sctx.beginPath(); sctx.arc(s.x, s.y, s.r * (0.6 + s.life * 0.6), 0, 6.283);
+      sctx.fillStyle = `rgba(255,${(140 + 100 * s.life) | 0},${(40 + 60 * s.life) | 0},${Math.min(1, s.life * 1.3)})`;
+      sctx.shadowBlur = 12; sctx.shadowColor = "rgba(255,110,20,.95)";
       sctx.fill();
     }
   }
 
-  // ---------- loop ----------
-  function frame(t) {
-    let active = false;
-    for (const b of burners) {
-      const r = b.sec.getBoundingClientRect();
-      const near = r.bottom > -innerHeight && r.top < innerHeight * 2;
-      const p = Math.max(-0.2, Math.min(1.3, progressOf(b)));
-      b.p = p;
-      const burning = p > -CHAR && p < 1 + EDGE;
-      if (near && (burning || Math.abs(p - b.drawnP) > 0.001)) { draw(b, t); b.drawnP = p; }
-      if (near && burning) { active = true; emit(b); }
-      const gone = p >= 1 + EDGE;
-      if (b.sec.inert !== gone) b.sec.inert = gone;
-      b.sec.classList.toggle("is-ash", gone);
+  // ---------------- loop ----------------
+  let last = performance.now(), saveAt = 0;
+  function frame(now) {
+    const dt = Math.min(64, now - last); last = now;
+    updateTarget(now);
+    const gap = target - front;  // ease toward the target; never jumps, never goes back
+    if (gap > 0) front += Math.min(gap, Math.max(0.6, gap * 0.045) * (dt / 16.7), 950 * dt / 1000);
+    render(now);
+    emit(dt); drawSparks(dt);
+    doc.classList.toggle("burnt-top", front - scrollY > 70);
+    for (const s of sections) {
+      const gone = s.offsetTop + s.offsetHeight < front - 90;
+      if (s.inert !== gone) s.inert = gone;
     }
-    drawSparks();
-    document.documentElement.classList.toggle("is-burning", active);
+    if (now > saveAt) { saveAt = now + 800; try { localStorage.setItem(KEY, String(front / docH())); } catch (_) {} }
     requestAnimationFrame(frame);
   }
-  addEventListener("resize", () => { burners.forEach((b) => b.resize()); sizeSparks(); });
   requestAnimationFrame(frame);
-
-  // Replay starts again from an intact page
-  const replay = document.querySelector("[data-replay]");
-  replay && replay.addEventListener("click", () => { finaleStart = 0; });
 })();
