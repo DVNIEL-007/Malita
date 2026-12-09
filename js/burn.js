@@ -1,7 +1,7 @@
 /* ==========================================================================
    BURN — one continuous fire front sweeps down the page as she scrolls.
-   Everything above it is burnt to ash and stays burnt (scrolling back up
-   shows only ash, and the burn is remembered on that device).
+   Everything above it is burnt to ash and stays burnt for the rest of the
+   visit (scrolling back up shows only ash). Each new visit starts whole.
    Rendered with a WebGL shader: flame tongues, smoke, embers, charring.
    Enabled with `burn: true` in config.js.
    ========================================================================== */
@@ -23,11 +23,11 @@
 
   // ---------------- burn front (document px) ----------------
   const docH = () => doc.scrollHeight;
-  let saved = 0;
-  try { saved = parseFloat(localStorage.getItem(KEY)) || 0; } catch (_) {}
-  let front = saved * docH();          // displayed front
+  // Every visit starts whole; within a visit, what has burned stays burned.
+  try { localStorage.removeItem(KEY); } catch (_) {}
+  let front = -400;                    // displayed front (document px)
   let target = front;                  // where the front is heading (never goes back)
-  let started = saved > 0, endTimer = 0;
+  let started = false, endTimer = 0;
   const FRONT_AT = 0.42;               // front sits ~42% down the screen while scrolling
 
   function updateTarget(now) {
@@ -164,7 +164,7 @@ void main(){
   }
 
   // ---------------- loop ----------------
-  let last = performance.now(), saveAt = 0;
+  let last = performance.now();
   function frame(now) {
     const dt = Math.min(64, now - last); last = now;
     updateTarget(now);
@@ -177,7 +177,6 @@ void main(){
       const gone = s.offsetTop + s.offsetHeight < front - 90;
       if (s.inert !== gone) s.inert = gone;
     }
-    if (now > saveAt) { saveAt = now + 800; try { localStorage.setItem(KEY, String(front / docH())); } catch (_) {} }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
