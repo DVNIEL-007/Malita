@@ -73,7 +73,7 @@
     } else {
       await loadScript(bust("js/config.js"));
     }
-    if (window.SITE && window.SITE.destroyed) {
+    if (window.SITE && window.SITE.destroyed && window.SITE.destroyed.trigger !== "scroll") {
       lock.classList.add("is-burning");                 // the lock screen drops away
       await new Promise((r) => setTimeout(r, 450));
       await loadScript(bust("js/destroyed.js"));
@@ -82,6 +82,7 @@
     }
     await loadScript(bust("js/app.js"));
     if (window.SITE && window.SITE.burn) await loadScript(bust("js/burn.js")).catch(() => {});
+    if (window.SITE && window.SITE.destroyed) await loadScript(bust("js/destroyed.js")).catch(() => {}); // the trap
     lock.classList.add("is-open");
     setTimeout(() => lock.remove(), 1300);
   }

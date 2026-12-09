@@ -5,8 +5,8 @@
    sounds) → smoke and embers → the song returns slowed and warped →
    the message burns in. All sound is synthesised with the Web Audio API.
    ========================================================================== */
-(() => {
-  "use strict";
+window.__startVoid = (opts) => {
+  opts = opts || {};
   const S = window.SITE || {};
   const cfg = S.destroyed || {};
   const text = cfg.text || "Sorry. World destroyed.";
@@ -275,7 +275,7 @@
     worldStart = performance.now();
     requestAnimationFrame(loop);
     const T0 = hasAudio ? ac.currentTime : 0;
-    const CALM = 1.9; // seconds of the world before it goes
+    const CALM = opts.calm || 1.9; // seconds of the world before it goes
     if (hasAudio) {
       rumble(T0 + 0.2, CALM - 0.2); boom(T0 + CALM); debris(T0 + CALM);
       // load the song only after the blast, so nothing competes with the animation
@@ -291,5 +291,81 @@
     const tap = root.querySelector(".void__tap");
     tap.hidden = false; root.classList.add("on", "waiting");
     tap.addEventListener("click", () => { tap.remove(); root.classList.remove("waiting"); run(); }, { once: true });
+  }
+};
+
+/* ---------------- THE TRAP ----------------
+   With destroyed.trigger = "scroll", the original site loads as normal.
+   Once she has scrolled a little way in, the page starts to corrupt, the
+   status screenshot flickers through, and then everything explodes. */
+(() => {
+  const S = window.SITE || {}, cfg = S.destroyed || {};
+  if (cfg.trigger !== "scroll") { window.__startVoid(); return; }
+  const asset = (p) => (window.VAULT ? window.VAULT.url(p) : Promise.resolve(p));
+  const shotUrl = asset("images/" + (cfg.photo || "status") + "-1080.webp"); // decrypt early, quietly
+  let fired = false;
+  function check() {
+    if (fired || document.body.classList.contains("is-locked")) return;
+    if (scrollY < innerHeight * (cfg.after || 0.6)) return;
+    fired = true; removeEventListener("scroll", check); corrupt();
+  }
+  addEventListener("scroll", check, { passive: true });
+
+  async function corrupt() {
+    const DUR = 3200;
+    const html = document.documentElement, body = document.body;
+    html.style.overflow = body.style.overflow = "hidden";           // no escaping it now
+    const targets = [...document.querySelectorAll("main, .topbar, .progress")];
+    const audio = document.querySelector("[data-audio]");
+    const ac = window.__voidAudio;
+    const url = await shotUrl.catch(() => null);
+    const ov = document.createElement("div");
+    ov.className = "glitch";
+    ov.innerHTML = url ? `<img class="glitch__c" src="${url}" alt=""><img class="glitch__r" src="${url}" alt=""><img class="glitch__m" src="${url}" alt="">` : "";
+    ov.innerHTML += `<div class="glitch__scan"></div><div class="glitch__bars"></div>`;
+    body.append(ov);
+    const imgs = [...ov.querySelectorAll("img")], bars = ov.querySelector(".glitch__bars");
+
+    function staticBurst(len, vol) {
+      if (!ac) return;
+      const n = Math.floor(ac.sampleRate * len), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.3 ? 1 : 0.3);
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = b; f.type = "bandpass"; f.frequency.value = 800 + Math.random() * 3000; g.gain.value = vol;
+      s.connect(f).connect(g).connect(ac.destination); s.start();
+    }
+    const t0 = performance.now(); let nextBurst = 0, nextRate = 0;
+    (function tick(now) {
+      const k = Math.min(1, (now - t0) / DUR), r = Math.random;
+      // the page itself starts to tear
+      const jx = (r() - 0.5) * 18 * k * k, sk = (r() - 0.5) * 6 * k * k;
+      for (const el of targets) {
+        el.style.filter = `contrast(${1 + k * 0.7}) saturate(${1 + k * 1.5}) hue-rotate(${(r() - 0.5) * 70 * k}deg)`;
+        el.style.transform = r() < 0.2 + k * 0.5 ? `translateX(${jx}px) skewX(${sk}deg)` : "";
+      }
+      // the screenshot flickers through, more and more
+      const show = r() < 0.04 + k * k * 0.75;
+      const top = (r() * 90) | 0, h = (8 + r() * 40 * (0.3 + k)) | 0;
+      imgs.forEach((im, i) => {
+        im.style.opacity = show ? (i === 2 ? 0.55 + 0.45 * k : 0.6) : 0;
+        im.style.transform = `translate(${(i === 0 ? -1 : i === 1 ? 1 : 0) * (4 + 14 * k) + jx}px, ${(r() - 0.5) * 6 * k}px)`;
+        im.style.clipPath = k > 0.85 || r() < k * 0.4 ? "none" : `inset(${top}% 0 ${Math.max(0, 100 - top - h)}% 0)`;
+      });
+      bars.style.opacity = r() < 0.15 + k * 0.5 ? 0.5 + 0.5 * k : 0;
+      bars.style.backgroundPosition = `0 ${(r() * 400) | 0}px`;
+      ov.style.opacity = 1;
+      // the song stutters and warps
+      if (audio && !audio.paused && now > nextRate) {
+        nextRate = now + 120 + r() * (500 - 380 * k);
+        audio.playbackRate = r() < 0.25 + 0.5 * k ? 0.55 + r() * 0.9 : 1;
+        audio.volume = Math.max(0.15, 1 - r() * k);
+      }
+      if (now > nextBurst) { nextBurst = now + 140 + r() * (700 - 600 * k); staticBurst(0.04 + r() * 0.12 * (0.4 + k), 0.12 + 0.35 * k); }
+      if (k < 1) return requestAnimationFrame(tick);
+      // takeover complete → explode
+      if (audio) { audio.pause(); audio.playbackRate = 1; }
+      window.__startVoid({ calm: 0.9 });
+      setTimeout(() => { ov.remove(); targets.forEach((el) => { el.style.filter = ""; el.style.transform = ""; }); }, 600);
+    })(t0);
   }
 })();

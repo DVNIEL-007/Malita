@@ -620,3 +620,12 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 @keyframes charFlicker { 0%, 100% { text-shadow: 0 0 14px rgba(255, 110, 30, .28); } 47% { text-shadow: 0 0 14px rgba(255, 110, 30, .28); } 50% { text-shadow: 0 0 22px rgba(255, 130, 40, .55); } 53% { text-shadow: 0 0 10px rgba(255, 110, 30, .2); } }
 .void__tap { position: relative; z-index: 3; border: 1px solid rgba(242, 230, 218, .35); background: none; color: rgba(242, 230, 218, .75); border-radius: 999px; padding: .9rem 2.2rem; font: 500 .72rem/1 var(--sans); letter-spacing: .4em; text-transform: uppercase; animation: fadeUp 1.2s ease both; }
 .lock.is-burning { opacity: 0; transition: opacity .45s ease; pointer-events: none; }
+
+/* ---------- Glitch takeover ---------- */
+.glitch { position: fixed; inset: 0; z-index: 105; pointer-events: none; opacity: 0; overflow: hidden; }
+.glitch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.glitch__c { mix-blend-mode: screen; filter: url(#none) sepia(1) hue-rotate(140deg) saturate(6); }
+.glitch__r { mix-blend-mode: screen; filter: sepia(1) hue-rotate(-40deg) saturate(8); }
+.glitch__scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+.glitch__bars { position: absolute; inset: 0; opacity: 0; mix-blend-mode: difference;
+  background-image: repeating-linear-gradient(0deg, transparent 0 37px, rgba(255,255,255,.9) 37px 41px, transparent 41px 90px, rgba(255,40,60,.8) 90px 93px, transparent 93px 160px); }
