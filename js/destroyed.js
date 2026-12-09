@@ -176,7 +176,7 @@ window.__startVoid = (opts) => {
   }
 
   function draw(now) {
-    const t = (now - tBoom) / 1000;
+    const t = Math.max(0, (now - tBoom) / 1000);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#050303"; ctx.fillRect(0, 0, W, H);
@@ -185,8 +185,30 @@ window.__startVoid = (opts) => {
     if (phase === "world" && img) { // the calm before
       worldScale += 0.0006;
       const c = cover(img.naturalWidth, img.naturalHeight);
+      const ox = c.x - (c.w * (worldScale - 1)) / 2, oy = c.y - (c.h * (worldScale - 1)) / 2, cw = c.w * worldScale, ch = c.h * worldScale;
       ctx.globalAlpha = Math.min(1, (now - worldStart) / 600);
-      ctx.drawImage(img, c.x - (c.w * (worldScale - 1)) / 2, c.y - (c.h * (worldScale - 1)) / 2, c.w * worldScale, c.h * worldScale);
+      if (opts.glitch) {
+        // corrupted: horizontal slices torn sideways, some missing, red/cyan ghosts
+        const slices = 26, sh = H / slices;
+        for (let i = 0; i < slices; i++) {
+          if (Math.random() < 0.18) continue;                       // dropped lines
+          const off = (Math.random() < 0.45 ? (Math.random() - 0.5) * 90 : 0);
+          const sy = i * sh, srcY = (sy - oy) / ch * img.naturalHeight, srcH = sh / ch * img.naturalHeight;
+          ctx.drawImage(img, 0, srcY, img.naturalWidth, srcH, ox + off, sy, cw, sh + 1);
+        }
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.22;
+        ctx.filter = "sepia(1) hue-rotate(-40deg) saturate(8)";
+        ctx.drawImage(img, ox + 9, oy, cw, ch);
+        ctx.filter = "sepia(1) hue-rotate(140deg) saturate(6)";
+        ctx.drawImage(img, ox - 9, oy, cw, ch);
+        ctx.filter = "none"; ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);       // scan lines
+        if (Math.random() < 0.35) { ctx.fillStyle = Math.random() < 0.5 ? "rgba(255,40,70,.5)" : "rgba(255,255,255,.55)"; ctx.fillRect(0, Math.random() * H, W, 2 + Math.random() * 10); }
+      } else {
+        ctx.drawImage(img, ox, oy, cw, ch);
+      }
       ctx.globalAlpha = 1;
       const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.75);
       v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.55)"); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
@@ -235,7 +257,7 @@ window.__startVoid = (opts) => {
     ctx.globalCompositeOperation = "lighter";
     // shockwave ring
     if (t < 1.4) {
-      const R = t * Math.max(W, H) * 1.3, a = Math.max(0, 1 - t / 1.4);
+      const R = Math.max(1, t * Math.max(W, H) * 1.3), a = Math.max(0, 1 - t / 1.4);
       ctx.strokeStyle = `rgba(255,220,180,${a * 0.6})`; ctx.lineWidth = 2 + 26 * a;
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.stroke();
     }
@@ -253,7 +275,8 @@ window.__startVoid = (opts) => {
         e.y -= e.v; e.s += 0.02; e.x += Math.sin(e.s) * 0.3;
         if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
         const a = Math.min(1, e.y / (H * 0.7)) * (0.55 + 0.35 * Math.sin(now / 280 + e.s * 4));
-        ctx.fillStyle = `rgba(255,130,40,${a})`; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.283); ctx.fill();
+        if (a <= 0) continue;
+      ctx.fillStyle = `rgba(255,130,40,${a})`; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.283); ctx.fill();
         ctx.fillStyle = `rgba(255,80,20,${a * 0.12})`; ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 5, 0, 6.283); ctx.fill();
       }
     }
@@ -265,7 +288,10 @@ window.__startVoid = (opts) => {
   }
 
   let worldStart = performance.now();
-  function loop(now) { draw(now); requestAnimationFrame(loop); }
+  function loop(now) {
+    try { draw(now); } catch (e) { console.warn("frame skipped:", e.message); }
+    requestAnimationFrame(loop);              // never let one bad frame freeze the scene
+  }
 
   // ---------------- SEQUENCE ----------------
   async function run() {
@@ -347,9 +373,11 @@ window.__startVoid = (opts) => {
       const show = r() < 0.04 + k * k * 0.75;
       const top = (r() * 90) | 0, h = (8 + r() * 40 * (0.3 + k)) | 0;
       imgs.forEach((im, i) => {
-        im.style.opacity = show ? (i === 2 ? 0.55 + 0.45 * k : 0.6) : 0;
+        im.style.opacity = show ? (i === 2 ? 0.45 + 0.35 * k : 0.65) : 0;
         im.style.transform = `translate(${(i === 0 ? -1 : i === 1 ? 1 : 0) * (4 + 14 * k) + jx}px, ${(r() - 0.5) * 6 * k}px)`;
-        im.style.clipPath = k > 0.85 || r() < k * 0.4 ? "none" : `inset(${top}% 0 ${Math.max(0, 100 - top - h)}% 0)`;
+        // always torn: only strips of it ever show, never the whole picture cleanly
+        const h2 = Math.min(70, h + 30 * k);
+        im.style.clipPath = `inset(${top}% 0 ${Math.max(0, 100 - top - h2)}% 0)`;
       });
       bars.style.opacity = r() < 0.15 + k * 0.5 ? 0.5 + 0.5 * k : 0;
       bars.style.backgroundPosition = `0 ${(r() * 400) | 0}px`;
@@ -364,7 +392,7 @@ window.__startVoid = (opts) => {
       if (k < 1) return requestAnimationFrame(tick);
       // takeover complete → explode
       if (audio) { audio.pause(); audio.playbackRate = 1; }
-      window.__startVoid({ calm: 0.9 });
+      window.__startVoid({ calm: 0.9, glitch: true });
       setTimeout(() => { ov.remove(); targets.forEach((el) => { el.style.filter = ""; el.style.transform = ""; }); }, 600);
     })(t0);
   }
