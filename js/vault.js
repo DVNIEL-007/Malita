@@ -73,6 +73,13 @@
     } else {
       await loadScript(bust("js/config.js"));
     }
+    if (window.SITE && window.SITE.destroyed) {
+      lock.classList.add("is-burning");                 // the lock screen burns away
+      await new Promise((r) => setTimeout(r, 1500));
+      await loadScript(bust("js/destroyed.js"));
+      lock.remove();
+      return;
+    }
     await loadScript(bust("js/app.js"));
     if (window.SITE && window.SITE.burn) await loadScript(bust("js/burn.js")).catch(() => {});
     lock.classList.add("is-open");
