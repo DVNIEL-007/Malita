@@ -74,6 +74,7 @@
       await loadScript(bust("js/config.js"));
     }
     await loadScript(bust("js/app.js"));
+    if (window.SITE && window.SITE.burn) await loadScript(bust("js/burn.js")).catch(() => {});
     lock.classList.add("is-open");
     setTimeout(() => lock.remove(), 1300);
   }
