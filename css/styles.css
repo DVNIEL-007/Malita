@@ -600,16 +600,23 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 .is-destroyed .opening, .is-destroyed main, .is-destroyed .topbar, .is-destroyed .chapters, .is-destroyed .progress,
 .is-destroyed .player, .is-destroyed .grain, .is-destroyed .toast { display: none !important; }
 .is-destroyed { background: #050303; }
-.void { position: fixed; inset: 0; z-index: 110; background: radial-gradient(ellipse 70% 55% at 50% 60%, #160a07, #050303 70%); display: grid; place-items: center; padding: 2rem; opacity: 0; transition: opacity 1.6s ease; }
+.void { position: fixed; inset: 0; z-index: 110; background: #050303; display: grid; place-items: center; padding: 2rem; opacity: 0; transition: opacity .5s ease; overflow: hidden; }
 .void.on { opacity: 1; }
-.void__embers { position: absolute; inset: 0; width: 100%; height: 100%; }
-.void__text { position: relative; margin: 0; text-align: center; font: 300 clamp(1.9rem, 1.4rem + 3vw, 3.6rem)/1.2 var(--serif); letter-spacing: .01em; color: #efe2d6;
-  opacity: 0; transform: translateY(10px); filter: blur(6px); transition: opacity 2.4s ease 1.4s, transform 2.4s ease 1.4s, filter 2.4s ease 1.4s; text-shadow: 0 0 30px rgba(255, 110, 30, .18); }
-.void.on .void__text { opacity: 1; transform: none; filter: none; }
-/* lock screen burning away */
-.lock.is-burning .lock__card { animation: lockBurn 1.3s ease-in forwards; }
-.lock.is-burning::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30vmax; height: 30vmax; margin: -15vmax 0 0 -15vmax; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,240,200,1) 0%, rgba(255,150,40,.95) 18%, rgba(190,40,10,.85) 38%, rgba(20,6,4,1) 62%);
-  transform: scale(0); animation: lockFlash 1.5s cubic-bezier(.6, 0, .4, 1) forwards; pointer-events: none; }
-@keyframes lockBurn { 40% { filter: brightness(1.6) sepia(1) saturate(4) hue-rotate(-20deg); } 100% { opacity: 0; filter: blur(6px) brightness(.2); transform: translateY(-14px) scale(.96); } }
-@keyframes lockFlash { 60% { transform: scale(3.2); opacity: 1; } 100% { transform: scale(6); opacity: 1; background: radial-gradient(circle, #050303 0%, #050303 100%); } }
+.void__fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+.void__flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, #fff 0%, #fff6e0 35%, #ffd79a 70%, #ff9a4a 100%); opacity: 0; pointer-events: none; }
+.void__flash.go { animation: voidFlash 1.1s cubic-bezier(.2, 0, .3, 1) forwards; }
+@keyframes voidFlash { 0% { opacity: 0; } 4% { opacity: 1; } 22% { opacity: .85; } 100% { opacity: 0; } }
+.void__text { position: relative; z-index: 2; margin: 0; text-align: center; font: 300 clamp(2.1rem, 1.5rem + 3.4vw, 4rem)/1.18 var(--serif); letter-spacing: .02em; color: #f2e6da; visibility: hidden; }
+.void.speak .void__text { visibility: visible; }
+.void__line { display: block; }
+.void__line + .void__line { font-style: italic; margin-top: .15em; }
+.void__ch { display: inline-block; opacity: 0; }
+.void.speak .void__ch { animation: charBurn 1.6s cubic-bezier(.2, .7, .2, 1) forwards, charFlicker 4.5s ease-in-out infinite; animation-delay: calc(var(--d) + var(--j) * 70ms), calc(var(--d) + var(--j) * 70ms + 1.8s); }
+@keyframes charBurn {
+  0% { opacity: 0; filter: blur(10px); transform: translateY(8px) scale(1.15); color: #ff7a1a; text-shadow: 0 0 22px rgba(255, 120, 30, .95); }
+  35% { opacity: 1; filter: blur(1px); color: #ffcf8a; text-shadow: 0 0 18px rgba(255, 140, 40, .85), 0 0 40px rgba(255, 80, 10, .5); }
+  100% { opacity: 1; filter: none; transform: none; color: #f2e6da; text-shadow: 0 0 14px rgba(255, 110, 30, .28); }
+}
+@keyframes charFlicker { 0%, 100% { text-shadow: 0 0 14px rgba(255, 110, 30, .28); } 47% { text-shadow: 0 0 14px rgba(255, 110, 30, .28); } 50% { text-shadow: 0 0 22px rgba(255, 130, 40, .55); } 53% { text-shadow: 0 0 10px rgba(255, 110, 30, .2); } }
+.void__tap { position: relative; z-index: 3; border: 1px solid rgba(242, 230, 218, .35); background: none; color: rgba(242, 230, 218, .75); border-radius: 999px; padding: .9rem 2.2rem; font: 500 .72rem/1 var(--sans); letter-spacing: .4em; text-transform: uppercase; animation: fadeUp 1.2s ease both; }
+.lock.is-burning { opacity: 0; transition: opacity .45s ease; pointer-events: none; }

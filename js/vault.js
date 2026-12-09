@@ -74,10 +74,10 @@
       await loadScript(bust("js/config.js"));
     }
     if (window.SITE && window.SITE.destroyed) {
-      lock.classList.add("is-burning");                 // the lock screen burns away
-      await new Promise((r) => setTimeout(r, 1500));
+      lock.classList.add("is-burning");                 // the lock screen drops away
+      await new Promise((r) => setTimeout(r, 450));
       await loadScript(bust("js/destroyed.js"));
-      lock.remove();
+      setTimeout(() => lock.remove(), 300);
       return;
     }
     await loadScript(bust("js/app.js"));
@@ -88,6 +88,8 @@
 
   async function unlock(e) {
     e && e.preventDefault();
+    // Create the audio engine inside the tap itself, so phones allow sound later
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__voidAudio) { window.__voidAudio = new AC(); window.__voidAudio.resume(); } } catch (_) {}
     if (!input.value.trim()) { msg.textContent = "Type the passcode first."; input.focus(); return; }
     btn.disabled = true; msg.textContent = "Opening…";
     try {
